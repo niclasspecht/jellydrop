@@ -29,8 +29,8 @@ header { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
 .row { display: flex; gap: .6rem; flex-wrap: wrap; }
 .row .primary { margin-left: auto; }
 .file input { position: absolute; width: 1px; height: 1px; padding: 0; opacity: 0; }
-#message:empty, #notices:empty { display: none; }
-#notices { border: 1px solid var(--bad); border-radius: 8px; padding: .6rem 1rem; overflow-wrap: anywhere; }
+#message:empty { display: none; }
+#notices { border: 1px solid var(--bad); border-radius: 8px; padding: .6rem 1rem; overflow-wrap: anywhere; display: flex; gap: 1rem; justify-content: space-between; align-items: start; }
 
 #list { list-style: none; margin: 0; padding: 0; }
 #list li { border-top: 1px solid var(--line); padding: .9rem 0; display: grid; gap: .45rem; }
@@ -44,6 +44,25 @@ progress::-webkit-progress-value { background: var(--accent); }
 progress::-moz-progress-bar { background: var(--accent); }
 #list .row > * { font-size: .85rem; padding: .25rem .6rem; }
 #empty { color: var(--muted); text-align: center; padding: 2rem 0; }
+details { border-top: 1px solid var(--line); padding-top: 1rem; }
+summary { cursor: pointer; font-weight: 600; }
+#settings-form { display: grid; gap: .6rem; padding-top: .8rem; }
+#settings-form > p { color: var(--muted); }
+#settings-form label { display: flex; flex-wrap: wrap; gap: .3rem 1rem; align-items: center; }
+#settings-form label:not(.check) { justify-content: space-between; max-width: 32rem; }
+#settings-form input[type=number] { width: 7.5rem; }
+#settings-form label > span { width: 13.5rem; }
+.check input { accent-color: var(--accent); width: 1.1rem; height: 1.1rem; }
+.check { flex-wrap: nowrap !important; }
+#settings-form .row { align-items: center; }
+#settings-form .primary { margin-left: 0; }
+dl { display: grid; grid-template-columns: max-content 1fr; gap: .2rem 1rem; margin: .8rem 0; }
+dd { margin: 0; color: var(--accent); }
+dd.error { color: var(--bad); }
+#activity { list-style: none; margin: .8rem 0 0; padding: 0; max-height: 16rem; overflow: auto; color: var(--muted); font-size: .9rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 footer { border-top: 1px solid var(--line); padding-top: 1rem; color: var(--muted); font-size: .9rem; display: grid; gap: .7rem; justify-items: start; }
 code { overflow-wrap: anywhere; color: var(--text); }
 #drop { position: fixed; inset: 0; background: #0f1517e6; display: grid; place-items: center; font-size: 1.4rem; border: 3px dashed var(--accent); pointer-events: none; }
+@media (max-width: 34rem) {
+  #settings-form label:not(.check) { flex-direction: column; align-items: start; }
+}

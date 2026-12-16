@@ -4,7 +4,7 @@
 set -Eeuo pipefail
 
 REPO="${JELLYDROP_REPO:-niclasspecht/jellydrop}"
-BRANCH="${JELLYDROP_BRANCH:-main}"
+REF="${JELLYDROP_REF:-refs/heads/main}"
 
 CONF_DIR=/etc/jellydrop
 CONF="$CONF_DIR/install.conf"
@@ -22,8 +22,8 @@ Usage: sudo ./install.sh [options]
   --email ADDRESS     contact address for the certificate authority (optional)
   --tls auto|internal auto: Let's Encrypt, internal: self-signed (default: auto)
   --admin-user NAME   Jellyfin administrator (default: admin)
-  --lang CODE         language for interface and metadata, e.g. de or en (default: de)
-  --country CODE      country for metadata, e.g. DE or US (default: DE)
+  --lang CODE         language for interface and metadata, e.g. de or en (default: en)
+  --country CODE      country for metadata, e.g. DE or US (default: US)
   --media-dir PATH    where media is stored (default: /srv/media)
   --replace-caddyfile overwrite an existing Caddy configuration (a backup is kept)
   -h, --help          show this help
@@ -44,7 +44,7 @@ quiet() {
 
 read_options() {
   # Values from an earlier run are the defaults.
-  DOMAIN="" IP="" EMAIL="" TLS=auto ADMIN_USER=admin LANGUAGE=de COUNTRY=DE MEDIA_DIR=/srv/media
+  DOMAIN="" IP="" EMAIL="" TLS=auto ADMIN_USER=admin LANGUAGE=en COUNTRY=US MEDIA_DIR=/srv/media
   REPLACE_CADDYFILE=0
   # shellcheck disable=SC1090
   if [[ -f "$CONF" ]]; then . "$CONF"; fi
@@ -227,14 +227,18 @@ path = "/etc/transmission-daemon/settings.json"
 with open(path, encoding="utf-8") as handle:
     settings = json.load(handle)
 media = os.environ["MEDIA_DIR"]
+first_run = not os.path.exists("/etc/jellydrop/jellydrop.env")
 wanted = {
     "download-dir": media + "/downloads", "incomplete-dir": media + "/incomplete", "incomplete-dir-enabled": True,
     "umask": 2, "rpc-enabled": True, "rpc-bind-address": "127.0.0.1", "rpc-port": 9091,
     "rpc-authentication-required": False, "rpc-whitelist": "127.0.0.1", "rpc-whitelist-enabled": True,
     "peer-port": int(os.environ["PEER_PORT"]), "port-forwarding-enabled": False, "encryption": 1,
-    "ratio-limit": 1, "ratio-limit-enabled": True, "idle-seeding-limit": 60, "idle-seeding-limit-enabled": True,
     "watch-dir-enabled": False,
 }
+if first_run:  # later on these belong to the settings in the web interface
+    wanted.update({
+        "ratio-limit": 1, "ratio-limit-enabled": True, "idle-seeding-limit": 60, "idle-seeding-limit-enabled": True,
+    })
 # Newer releases may write some names with underscores; drop those so that only one spelling remains.
 for key in wanted:
     settings.pop(key.replace("-", "_"), None) if "-" in key else None
@@ -288,7 +292,6 @@ configure_jellyfin() {
   (umask 077; cat >"$CONF_DIR/jellydrop.env" <<EOF
 MEDIA_DIR=$MEDIA_DIR
 JELLYFIN_API_KEY=$key
-MIN_FREE_GB=2
 EOF
   )
 }
@@ -421,8 +424,8 @@ main() {
   check_ports
   if dpkg -s caddy >/dev/null 2>&1; then check_caddyfile; fi
   if [[ -n "$download" ]]; then
-    curl -fsSL "https://github.com/$REPO/archive/refs/heads/$BRANCH.tar.gz" | tar -xz -C "$download" --strip-components=1 \
-      || die "could not download $REPO. If it is private, copy the repository to the server and run install.sh there."
+    curl -fsSL "https://github.com/$REPO/archive/$REF.tar.gz" | tar -xz -C "$download" --strip-components=1 \
+      || die "could not download $REPO from GitHub"
     SOURCE="$download"
   fi
   detect_address

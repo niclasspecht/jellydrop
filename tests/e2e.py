@@ -105,6 +105,17 @@ def main():
           request("/torrents/api/torrents", {"magnet": "x"}, {"X-Jellydrop": ""})[0] == 403)
     check("plain URLs are refused", request("/torrents/api/torrents", {"magnet": "http://127.0.0.1/a"})[0] == 400)
 
+    overview = request("/torrents/api/torrents")[1]
+    check("services are reported as active", set(overview["services"].values()) == {"active"}, overview["services"])
+    before = request("/torrents/api/settings")[1]
+    changed = {"down_kbps": 50000, "ratio": 2.5, "idle_minutes": None, "min_free_gb": 3, "auto_remove": True}
+    after = request("/torrents/api/settings", changed)[1]
+    check("settings can be changed", after == {**before, **changed}, after)
+    check("settings can be restored", request("/torrents/api/settings", before)[1] == before)
+    check("bad settings are refused", request("/torrents/api/settings", {"ratio": "x"})[0] == 400)
+    check("library scan can be started", request("/torrents/api/scan", {})[0] == 200)
+    check("activity is shown", len(request("/torrents/api/activity")[1]) > 0)
+
     reply = opener.open(urllib.request.Request(
         f"https://{HOST}/Users/AuthenticateByName", json.dumps({"Username": USER, "Pw": PASSWORD}).encode(),
         {"Content-Type": "application/json",

@@ -12,10 +12,10 @@
 <form id="login" hidden>
   <img src="icon.svg" alt="" width="48" height="48">
   <h1>Jellydrop</h1>
-  <p data-t="loginHint"></p>
-  <label><span data-t="user"></span><input name="username" autocomplete="username" required></label>
-  <label><span data-t="password"></span><input name="password" type="password" autocomplete="current-password"></label>
-  <button class="primary" data-t="login"></button>
+  <p>Sign in with your Jellyfin administrator account.</p>
+  <label>Username <input name="username" autocomplete="username" required></label>
+  <label>Password <input name="password" type="password" autocomplete="current-password"></label>
+  <button class="primary">Sign in</button>
   <p class="error" id="login-error" role="alert"></p>
 </form>
 
@@ -24,29 +24,58 @@
     <img src="icon.svg" alt="" width="28" height="28">
     <h1>Jellydrop</h1>
     <span id="disk"></span>
-    <a class="button" href="/web/" data-t="openJellyfin"></a>
-    <button id="logout" data-t="logout"></button>
+    <a class="button" href="/web/">Open Jellyfin</a>
+    <button id="logout">Sign out</button>
   </header>
+
   <form id="add">
-    <label for="magnet" data-t="addLabel"></label>
+    <label for="magnet">Paste magnet links or drop .torrent files anywhere on this page</label>
     <textarea id="magnet" rows="2" placeholder="magnet:?xt=urn:btih:…" spellcheck="false"></textarea>
     <div class="row">
-      <select id="kind" data-label="kind"></select>
-      <label class="button file"><span data-t="chooseFile"></span><input id="file" type="file" accept=".torrent" multiple></label>
-      <button class="primary" data-t="add"></button>
+      <select id="kind" aria-label="Type"></select>
+      <label class="button file">Choose .torrent files<input id="file" type="file" accept=".torrent" multiple></label>
+      <button class="primary">Download</button>
     </div>
     <p id="message" role="status"></p>
   </form>
-  <div id="notices"></div>
+
+  <div id="notices" hidden>
+    <div id="notice-list"></div>
+    <button id="dismiss">Dismiss</button>
+  </div>
+
   <ul id="list"></ul>
-  <p id="empty" hidden data-t="empty"></p>
+  <p id="empty" hidden>Nothing here yet. Add a magnet link or drop a .torrent file.</p>
+
+  <details id="settings">
+    <summary>Settings</summary>
+    <form id="settings-form">
+      <p>Leave a field empty for no limit.</p>
+      <label>Download speed <span><input name="down_kbps" type="number" min="1" step="1"> kB/s</span></label>
+      <label>Upload speed <span><input name="up_kbps" type="number" min="1" step="1"> kB/s</span></label>
+      <label>Downloads at the same time <span><input name="active_downloads" type="number" min="1" max="100" step="1"></span></label>
+      <label>Stop seeding at ratio <span><input name="ratio" type="number" min="0" step="any"></span></label>
+      <label>Stop seeding when idle for <span><input name="idle_minutes" type="number" min="1" step="1"> minutes</span></label>
+      <label>Pause downloads when less than <span><input name="min_free_gb" type="number" min="1" step="any" required> GB is free</span></label>
+      <label class="check"><input name="auto_remove" type="checkbox"> Remove torrents from the list when seeding is done (the media stays in Jellyfin)</label>
+      <div class="row"><button class="primary">Save settings</button><span id="settings-message" role="status"></span></div>
+    </form>
+  </details>
+
+  <details id="status">
+    <summary>Status and activity</summary>
+    <dl id="services"></dl>
+    <div class="row"><button id="scan">Scan Jellyfin library now</button></div>
+    <ol id="activity"></ol>
+  </details>
+
   <footer>
-    <p><span data-t="watchHint"></span> <code id="watch"></code></p>
-    <button id="protocol" data-t="protocol"></button>
-    <p data-t="legal"></p>
+    <p>Files placed in <code id="watch"></code> on the server start automatically, for example:<br><code id="scp"></code></p>
+    <button id="protocol">Open magnet links with Jellydrop</button>
+    <p>Only download content that you are allowed to download. <span id="version"></span></p>
   </footer>
 </div>
-<div id="drop" hidden data-t="dropHere"></div>
+<div id="drop" hidden>Drop .torrent files to download</div>
 <script src="app.js"></script>
 </body>
 </html>

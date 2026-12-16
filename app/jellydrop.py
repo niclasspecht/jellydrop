@@ -6,6 +6,7 @@ Uses only the Python standard library. Listens on localhost; Caddy adds HTTPS.
 from __future__ import annotations
 
 import base64
+import collections
 import json
 import logging
 import os
@@ -13,6 +14,7 @@ import re
 import secrets
 import shutil
 import stat
+import subprocess
 import threading
 import time
 import urllib.error
@@ -23,6 +25,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import library
 
+VERSION = "1.0.0"
 PREFIX = "/torrents"
 MEDIA_DIR = os.environ.get("MEDIA_DIR", "/srv/media")
 STATE_FILE = os.environ.get("STATE_FILE", "/var/lib/jellydrop/state.json")
@@ -30,7 +33,8 @@ TRANSMISSION_URL = os.environ.get("TRANSMISSION_URL", "http://127.0.0.1:9091/tra
 JELLYFIN_URL = os.environ.get("JELLYFIN_URL", "http://127.0.0.1:8096")
 JELLYFIN_API_KEY = os.environ.get("JELLYFIN_API_KEY", "")
 PORT = int(os.environ.get("PORT", "8097"))
-MIN_FREE = int(float(os.environ.get("MIN_FREE_GB", "2")) * 1024**3)
+SETTINGS_FILE = os.path.join(os.path.dirname(STATE_FILE), "settings.json")
+SERVICES = ("jellyfin", "transmission-daemon", "caddy")
 
 WATCH_DIR = os.path.join(MEDIA_DIR, "watch")
 FAILED_DIR = os.path.join(WATCH_DIR, "failed")
@@ -47,8 +51,25 @@ MAGNET = re.compile(r"magnet:\?[^\s\"'<>]*xt=urn:bt(?:ih|mh):[^\s\"'<>]+", re.I)
 HASH = re.compile(r"[0-9a-f]{40}")
 CLIENT = 'MediaBrowser Client="Jellydrop", Device="Server", DeviceId="jellydrop", Version="1.0"'
 
+# Setting -> (Transmission value, Transmission switch, type, minimum, maximum). None turns the limit off.
+LIMITS = {
+    "down_kbps": ("speed-limit-down", "speed-limit-down-enabled", int, 1, 10_000_000),
+    "up_kbps": ("speed-limit-up", "speed-limit-up-enabled", int, 1, 10_000_000),
+    "ratio": ("seedRatioLimit", "seedRatioLimited", float, 0, 1000),
+    "idle_minutes": ("idle-seeding-limit", "idle-seeding-limit-enabled", int, 1, 60_000),
+    "active_downloads": ("download-queue-size", "download-queue-enabled", int, 1, 100),
+}
+
 log = logging.getLogger("jellydrop")
+activity: collections.deque = collections.deque(maxlen=200)
 REPLIED = object()  # the handler has already sent its answer
+
+
+class ActivityHandler(logging.Handler):
+    """Keeps recent messages in memory for the web interface."""
+
+    def emit(self, record):
+        activity.append({"time": int(record.created), "level": record.levelname, "text": record.getMessage()})
 
 
 class Rejected(Exception):
@@ -90,7 +111,7 @@ class Transmission:
         fields = [
             "hashString", "name", "status", "percentDone", "metadataPercentComplete", "rateDownload", "rateUpload",
             "eta", "sizeWhenDone", "leftUntilDone", "errorString", "downloadDir", "files", "addedDate", "uploadRatio",
-            "peersConnected",
+            "peersConnected", "isFinished",
         ]
         return self.call("torrent-get", fields=fields).get("torrents", [])
 
@@ -135,17 +156,27 @@ class Jellydrop:
         self.notices: list[dict] = []
         self.low_space = False
         self.refresh_pending = False
+        self.services: dict[str, str] = {}
+        self.services_checked = 0.0
+        self.state: dict[str, dict] = self.read(STATE_FILE)
+        self.settings = {"min_free_gb": 2.0, "auto_remove": False, **self.read(SETTINGS_FILE)}
+
+    @staticmethod
+    def read(path: str) -> dict:
         try:
-            with open(STATE_FILE, encoding="utf-8") as handle:
-                self.state: dict[str, dict] = json.load(handle)
+            with open(path, encoding="utf-8") as handle:
+                return json.load(handle)
         except FileNotFoundError:
-            self.state = {}
+            return {}
+
+    @staticmethod
+    def write(path: str, data: dict):
+        with open(path + ".part", "w", encoding="utf-8") as handle:
+            json.dump(data, handle, indent=1)
+        os.replace(path + ".part", path)
 
     def save(self):
-        partial = STATE_FILE + ".part"
-        with open(partial, "w", encoding="utf-8") as handle:
-            json.dump(self.state, handle, indent=1)
-        os.replace(partial, STATE_FILE)
+        self.write(STATE_FILE, self.state)
 
     def notice(self, text: str):
         log.warning("%s", text)
@@ -244,11 +275,22 @@ class Jellydrop:
 
     def guard_disk(self, torrents):
         """A full disk corrupts the Jellyfin database, so stop downloads before that happens."""
-        self.low_space = shutil.disk_usage(MEDIA_DIR).free < MIN_FREE
+        self.low_space = shutil.disk_usage(MEDIA_DIR).free < self.settings["min_free_gb"] * 1024**3
         active = [t["hashString"] for t in torrents if t["status"] in (3, 4)]
         if self.low_space and active:
             self.transmission.call("torrent-stop", ids=active)
-            self.notice("Low disk space: downloads were paused / Speicherplatz knapp: Downloads pausiert")
+            self.notice("Low disk space: downloads were paused")
+
+    def remove_finished(self, torrents):
+        """Optionally drop torrents that reached their seeding limit; the library keeps the media."""
+        if not self.settings["auto_remove"]:
+            return
+        for torrent in torrents:
+            with self.lock:
+                imported = (self.state.get(torrent["hashString"]) or {}).get("status") == "imported"
+            if torrent["isFinished"] and torrent["status"] == 0 and imported:
+                self.action(torrent["hashString"], {"action": "remove"})
+                log.info("removed after seeding: %s", torrent["name"])
 
     def refresh_jellyfin(self):
         if self.refresh_pending:
@@ -265,12 +307,59 @@ class Jellydrop:
                 torrents = self.transmission.torrents()
                 self.guard_disk(torrents)
                 self.import_finished(torrents)
+                self.remove_finished(torrents)
                 self.refresh_jellyfin()
             except Unavailable as exc:
                 log.warning("%s", exc)
             except Exception:  # the loop must survive anything
                 log.exception("unexpected error")
             time.sleep(3)
+
+    def get_settings(self):
+        session = self.transmission.call("session-get")
+        limits = {name: session[value] if session[switch] else None for name, (value, switch, *_) in LIMITS.items()}
+        return {**limits, **self.settings}
+
+    def set_settings(self, body: dict):
+        arguments, own = {}, {}
+        for name, value in body.items():
+            if name == "auto_remove" and isinstance(value, bool):
+                own[name] = value
+            elif name == "min_free_gb" and self.is_number(value, 1, 10_000):
+                own[name] = float(value)
+            elif name in LIMITS and value is None:
+                arguments[LIMITS[name][1]] = False
+            elif name in LIMITS and self.is_number(value, *LIMITS[name][3:]):
+                key, switch, convert = LIMITS[name][:3]
+                arguments.update({key: convert(value), switch: True})
+            else:
+                raise Rejected(f"invalid value for {name}")
+        if arguments:
+            self.transmission.call("session-set", **arguments)
+        with self.lock:
+            self.settings.update(own)
+            self.write(SETTINGS_FILE, self.settings)
+        log.info("settings changed")
+        return self.get_settings()
+
+    @staticmethod
+    def is_number(value, low, high) -> bool:
+        return isinstance(value, (int, float)) and not isinstance(value, bool) and low <= value <= high
+
+    def scan_library(self):
+        self.refresh_pending = True
+        log.info("library scan requested")
+
+    def service_states(self) -> dict:
+        if time.time() - self.services_checked > 10:
+            self.services_checked = time.time()
+            try:
+                result = subprocess.run(["systemctl", "is-active", *SERVICES], capture_output=True, text=True, timeout=5)
+                states = result.stdout.split()
+            except (OSError, subprocess.TimeoutExpired):
+                states = []
+            self.services = dict(zip(SERVICES, states)) if len(states) == len(SERVICES) else {}
+        return self.services
 
     def overview(self):
         torrents = []
@@ -291,7 +380,7 @@ class Jellydrop:
         disk = shutil.disk_usage(MEDIA_DIR)
         return {
             "torrents": torrents, "free": disk.free, "total": disk.total, "low": self.low_space,
-            "notices": self.notices, "watch": WATCH_DIR,
+            "notices": self.notices, "watch": WATCH_DIR, "services": self.service_states(), "version": VERSION,
         }
 
     def action(self, key: str, body: dict):
@@ -412,11 +501,16 @@ class Handler(BaseHTTPRequestHandler):
             name, content_type = STATIC[path]
             with open(os.path.join(STATIC_DIR, name), "rb") as handle:
                 return self.reply(200, handle.read(), content_type)
-        if path != "/api/torrents":
+        views = {
+            "/api/torrents": self.core.overview,
+            "/api/settings": self.core.get_settings,
+            "/api/activity": lambda: list(activity),
+        }
+        if path not in views:
             return self.reply(404, {"error": "not found"})
         if not self.sessions.valid(self.token()):
             return self.reply(401, {"error": "login required"})
-        self.guarded(self.core.overview)
+        self.guarded(views[path])
 
     do_HEAD = do_GET
 
@@ -445,6 +539,12 @@ class Handler(BaseHTTPRequestHandler):
             if self.headers.get("Content-Type") == "application/x-bittorrent":
                 return self.guarded(lambda: self.core.add(kind, torrent=raw))
             return self.guarded(lambda: self.core.add(kind, magnet=str(self.json_body(raw).get("magnet") or "-")))
+        if path == "/api/settings":
+            return self.guarded(lambda: self.core.set_settings(self.json_body(raw)))
+        if path == "/api/scan":
+            return self.guarded(self.core.scan_library)
+        if path == "/api/notices/clear":
+            return self.guarded(self.core.notices.clear)
         key = path[len("/api/torrents/"):] if path.startswith("/api/torrents/") else ""
         if HASH.fullmatch(key):
             return self.guarded(lambda: self.core.action(key, self.json_body(raw)))
@@ -488,6 +588,7 @@ class Handler(BaseHTTPRequestHandler):
 
 def main():
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
+    log.addHandler(ActivityHandler())
     os.umask(0o002)
     core = Jellydrop()
     Handler.core, Handler.sessions = core, Sessions()

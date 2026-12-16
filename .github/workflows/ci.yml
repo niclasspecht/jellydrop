@@ -1,6 +1,8 @@
 name: CI
 on:
   push:
+    branches: [main]
+  pull_request:
   workflow_dispatch:
 permissions:
   contents: read
@@ -19,6 +21,9 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: sudo ./install.sh --tls internal
+      - run: sudo python3 tests/e2e.py
+      # Let's Encrypt cannot reach this machine, so this covers the fallback to a self-signed certificate.
+      - run: sudo ./install.sh --tls auto 2>&1 | tee /tmp/fallback.txt; grep -q 'no public certificate yet' /tmp/fallback.txt
       - run: sudo python3 tests/e2e.py
       - if: failure()
         run: sudo tail -n 60 /var/log/jellydrop-install.log; cat /etc/apparmor.d/transmission; sudo journalctl --no-pager -n 200

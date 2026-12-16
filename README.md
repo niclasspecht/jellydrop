@@ -1,85 +1,233 @@
+<div align="center">
+
+<img src="app/static/icon.svg" alt="" width="88">
+
 # Jellydrop
 
-Richtet auf einem frischen Debian- oder Ubuntu-Server mit einem Befehl einen fertigen Medienserver ein. Gedacht für VPS und Server, die nur eine Zeit lang laufen.
+**Drag and drop torrents into your own Jellyfin.**<br>
+One command turns a fresh Debian or Ubuntu server into a media server with HTTPS, even without a domain.
 
-- **Jellyfin**, fertig eingerichtet mit Administratorkonto und Bibliotheken für Filme und Serien
-- **HTTPS** mit Zertifikat von Let's Encrypt, mit Domain oder nur mit der IP-Adresse
-- **Watch-Ordner**: Torrent-Datei hineinlegen, der Download startet von selbst
-- **Webinterface** für Magnet-Links und Torrent-Dateien, mit Fortschritt und Speicherplatz
-- **Automatischer Import**: Fertige Filme und Serien werden erkannt, sortiert und erscheinen in Jellyfin
+[![CI](https://github.com/niclasspecht/jellydrop/actions/workflows/ci.yml/badge.svg)](https://github.com/niclasspecht/jellydrop/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/github/license/niclasspecht/jellydrop?color=5fd0c5)](LICENSE)
+[![Last commit](https://img.shields.io/github/last-commit/niclasspecht/jellydrop?color=5fd0c5)](https://github.com/niclasspecht/jellydrop/commits/main)
+[![Stars](https://img.shields.io/github/stars/niclasspecht/jellydrop?style=flat&color=5fd0c5)](https://github.com/niclasspecht/jellydrop/stargazers)<br>
+![Debian 12 | 13](https://img.shields.io/badge/Debian-12%20%7C%2013-A81D33?logo=debian&logoColor=white)
+![Ubuntu 22.04 | 24.04 | 26.04](https://img.shields.io/badge/Ubuntu-22.04%20%7C%2024.04%20%7C%2026.04-E95420?logo=ubuntu&logoColor=white)
+![Jellyfin](https://img.shields.io/badge/Jellyfin-included-00A4DC?logo=jellyfin&logoColor=white)
+![Let's Encrypt](https://img.shields.io/badge/HTTPS-Let's%20Encrypt-003A70?logo=letsencrypt&logoColor=white)
 
-> Lade nur Inhalte herunter, die du herunterladen darfst, zum Beispiel gemeinfreie oder frei lizenzierte Werke.
+[Quick start](#quick-start) · [Features](#features) · [Web interface](#web-interface) · [Options](#installer-options) · [FAQ](#faq)
 
-## Installation
+<img src="docs/torrents.png" alt="The Jellydrop web interface with a running download and finished titles" width="760">
 
-Voraussetzungen: ein frischer Server mit Debian 12 oder 13 oder Ubuntu 22.04 bis 26.04 (oder einem Ableger davon), 64 Bit (amd64 oder arm64), root-Zugriff. Die Ports 80 und 443 müssen aus dem Internet erreichbar sein.
+</div>
+
+## Why
+
+Renting a VPS for a weekend, a trip or a movie night should not mean an evening of setup. Jellydrop installs Jellyfin, a torrent client and a web server, connects them and creates the accounts. You drop a torrent, and the finished movie or show appears in Jellyfin. When you are done, one command removes everything, or you just delete the server.
+
+It works on permanent servers too. It is simply built for the quick and temporary ones.
+
+## Quick start
+
+You need a **fresh** server with root access, running Debian 12 or 13 or Ubuntu 22.04, 24.04 or 26.04 (amd64 or arm64). Ports 80 and 443 must be reachable from the internet.
+
+Run this as root:
+
+```bash
+apt-get update && apt-get install -y curl
+curl -fsSL https://raw.githubusercontent.com/niclasspecht/jellydrop/main/install.sh | bash
+```
+
+After a few minutes the installer prints everything you need:
+
+```text
+  Jellyfin:      https://203.0.113.10/
+  Torrents:      https://203.0.113.10/torrents/
+  User:          admin
+  Password:      (generated for you)
+  Drop folder:   /srv/media/watch
+```
+
+If you have a domain, point it to the server first and pass it along:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/niclasspecht/jellydrop/main/install.sh | bash -s -- --domain media.example.org
+```
+
+<details>
+<summary>Prefer to read the code before running it?</summary>
 
 ```bash
 git clone https://github.com/niclasspecht/jellydrop.git
 cd jellydrop
+less install.sh
 sudo ./install.sh
 ```
 
-Solange das Repo privat ist, braucht `git clone` einen GitHub-Login. Alternativ kopierst du den Ordner mit `scp -r jellydrop root@SERVER:` auf den Server. Ist das Repo öffentlich, reicht ein Befehl:
+</details>
+
+## Features
+
+- **Drag and drop:** drop one or many `.torrent` files anywhere on the page, or paste magnet links.
+- **Drop folder:** files copied to a folder on the server start on their own, so SFTP clients and scripts work too.
+- **Automatic import:** movies, shows, seasons, extras and subtitles are recognised, renamed and added to Jellyfin.
+- **Jellyfin, ready to use:** administrator account, libraries and reverse proxy are configured. No setup wizard.
+- **HTTPS without a domain:** a trusted Let's Encrypt certificate for the bare IP address, renewed automatically.
+- **One login:** the web interface uses your Jellyfin administrator account.
+- **No double disk usage:** imports are hard links, so a torrent can keep seeding while you watch.
+- **Safe on small disks:** downloads pause before the disk is full.
+- **Clean exit:** one command removes everything again.
+
+## Web interface
+
+Open `https://YOUR-SERVER/torrents/` and sign in with your Jellyfin administrator account. Everyday tasks do not need a terminal:
+
+| Area | What you can do |
+| --- | --- |
+| Add | Drop or choose `.torrent` files, paste several magnet links at once, set the type if you want to |
+| Torrents | See progress, speed, peers and remaining time; pause, resume, remove or delete with media |
+| Type | Correct a title that was detected wrongly (movie, TV show, not for Jellyfin); it is sorted again right away |
+| Settings | Speed limits, parallel downloads, seeding limits, free space reserve, automatic removal after seeding |
+| Status and activity | State of all services, recent events, start a Jellyfin library scan |
+| Magnet links | Register Jellydrop in your browser so that clicking a magnet link opens it |
+
+<div align="center">
+<img src="docs/settings.png" alt="Settings, service status and recent activity" width="640">
+</div>
+
+Users, passwords, languages and playback are managed in Jellyfin itself.
+
+## Drop folder
+
+Copy files to `/srv/media/watch` with any SFTP client (WinSCP, FileZilla, Cyberduck) or with `scp`:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/niclasspecht/jellydrop/main/install.sh | sudo bash
+scp movie.torrent root@YOUR-SERVER:/srv/media/watch/
 ```
 
-Am Ende zeigt das Skript die Adressen und das erzeugte Passwort. `jellydrop info` zeigt beides später noch einmal.
+| File | What happens |
+| --- | --- |
+| `.torrent` | The download starts and the file is removed from the folder |
+| `.magnet`, `.txt` | Every magnet link in the file is started |
+| Unreadable files | They are moved to `watch/failed` and reported in the web interface |
 
-### Optionen
+## How it works
 
-| Option | Bedeutung | Standard |
+```mermaid
+flowchart LR
+    A[Web interface] --> J[Jellydrop]
+    B[Drop folder] --> J
+    J --> T[Transmission]
+    T -->|finished| J
+    J -->|sort and hard link| L[Movies and shows]
+    L --> F[Jellyfin]
+    C[Caddy with HTTPS] --> F
+    C --> A
+```
+
+| Folder | Content |
+| --- | --- |
+| `/srv/media/watch` | Drop folder |
+| `/srv/media/movies`, `/srv/media/shows` | Jellyfin libraries |
+| `/srv/media/downloads` | Finished downloads, including files that are not for Jellyfin |
+| `/srv/media/incomplete` | Running downloads |
+
+## Installer options
+
+| Option | Meaning | Default |
 | --- | --- | --- |
-| `--domain NAME` | Domain statt IP-Adresse, der DNS-Eintrag muss auf den Server zeigen | keine |
-| `--ip ADRESSE` | öffentliche IPv4-Adresse | wird erkannt |
-| `--email ADRESSE` | Kontaktadresse für Let's Encrypt | keine |
-| `--tls internal` | selbstsigniertes Zertifikat, etwa im Heimnetz | Let's Encrypt |
-| `--admin-user NAME` | Name des Administratorkontos | `admin` |
-| `--lang de --country DE` | Sprache und Land für Oberfläche und Metadaten | `de`, `DE` |
-| `--media-dir PFAD` | Speicherort der Medien | `/srv/media` |
+| `--domain NAME` | Use a domain; its DNS record must point to the server | none |
+| `--ip ADDRESS` | Public IPv4 address | detected |
+| `--email ADDRESS` | Contact address for Let's Encrypt | none |
+| `--tls internal` | Self-signed certificate, for example in a home network | Let's Encrypt |
+| `--admin-user NAME` | Name of the Jellyfin administrator | `admin` |
+| `--lang CODE` | Language of Jellyfin and its metadata, such as `en` or `de` | `en` |
+| `--country CODE` | Country for metadata, such as `US` or `DE` | `US` |
+| `--media-dir PATH` | Where media is stored; fixed after the installation | `/srv/media` |
+| `--replace-caddyfile` | Overwrite an existing Caddy configuration and keep a backup | off |
 
-Mit `curl` werden Optionen so übergeben: `... | sudo bash -s -- --domain filme.example.org`
+**Update** or change the domain by running the installer again. Settings, accounts and media are kept.
 
-Zum Aktualisieren oder für eine andere Domain startest du `install.sh` einfach noch einmal. Einstellungen und Medien bleiben erhalten.
+## Command line
 
-## Benutzung
-
-**Webinterface:** `https://SERVER/torrents/`, Anmeldung mit dem Jellyfin-Administratorkonto. Magnet-Link einfügen oder Torrent-Dateien ins Fenster ziehen. Wird ein Titel falsch eingeordnet, änderst du dort die Art (Film, Serie, nicht für Jellyfin).
-
-**Watch-Ordner:** `/srv/media/watch`, zum Beispiel per SFTP (WinSCP, FileZilla) oder:
+Optional, if you are on the server anyway:
 
 ```bash
-scp film.torrent root@SERVER:/srv/media/watch/
+jellydrop info              # addresses and login
+jellydrop status            # services and disk space
+jellydrop logs              # recent log messages
+jellydrop add 'magnet:?…'   # add a magnet link or a .torrent file
+jellydrop uninstall         # remove Jellydrop, keep Jellyfin and all media
+jellydrop uninstall --purge # remove everything, including all media
 ```
 
-Erkannt werden `.torrent` sowie `.magnet` und `.txt` mit Magnet-Links. Nicht lesbare Dateien landen in `watch/failed`.
+## Security
 
-**Auf dem Server:**
+- Only Caddy (ports 80 and 443) and the BitTorrent port (51413) are reachable from outside, plus your own SSH. Jellyfin, Transmission and the web interface listen on localhost.
+- Jellyfin is never reachable before its administrator account exists.
+- The web interface accepts Jellyfin administrators only and limits failed logins. Its service runs without root rights and can write to the media folder and its own state only.
+- The generated password is stored in `/etc/jellydrop/credentials`, readable by root only.
+
+Found a security problem? Please [report it privately](https://github.com/niclasspecht/jellydrop/security/advisories/new).
+
+## FAQ
+
+<details>
+<summary>The browser warns about the certificate</summary>
+
+Let's Encrypt could not verify the server, so a self-signed certificate is used for now. Usually port 80 is blocked by a firewall at your hosting provider. Open it and Caddy gets the certificate on its own. `journalctl -u caddy` shows the reason.
+
+</details>
+
+<details>
+<summary>How can an IP address have a trusted certificate?</summary>
+
+Let's Encrypt issues them since January 2026 with a lifetime of about six days. Caddy renews them in time, so there is nothing to do.
+
+</details>
+
+<details>
+<summary>A title ended up in the wrong place</summary>
+
+Change its type in the web interface. The wrong entry is removed and the files are sorted again. If only the artwork or description is wrong, use "Identify" in Jellyfin.
+
+</details>
+
+<details>
+<summary>Downloads stay at "Fetching torrent information"</summary>
+
+The magnet link has no reachable peers right now. Try a `.torrent` file or a link with more seeders. If your provider has a firewall, open port 51413 (TCP and UDP) for better connections.
+
+</details>
+
+<details>
+<summary>Can I use it next to an existing Jellyfin or web server?</summary>
+
+No. The installer stops if Jellyfin, Transmission or another web server is already there, so it does not break anything.
+
+</details>
+
+<details>
+<summary>What is not supported?</summary>
+
+RAR archives are not unpacked, only IPv4 works without a domain, and plain Docker containers without systemd cannot run the installer.
+
+</details>
+
+## Contributing
+
+Bug reports and pull requests are welcome. The service uses only the Python standard library and lives in `app/`.
 
 ```bash
-jellydrop info            # Adressen und Zugangsdaten
-jellydrop status          # Zustand der Dienste und Speicherplatz
-jellydrop logs            # letzte Meldungen
-jellydrop add 'magnet:?…' # Magnet-Link oder Torrent-Datei hinzufügen
+python3 tests/test_library.py   # naming rules, runs anywhere
+sudo python3 tests/e2e.py       # from torrent to Jellyfin, on an installed test server
 ```
 
-## Gut zu wissen
+Every push installs Jellydrop on all supported releases and runs the end-to-end test there.
 
-- **Zertifikat für IP-Adressen:** Let's Encrypt stellt sie nur mit rund 6 Tagen Laufzeit aus. Caddy erneuert sie selbst. Klappt die Ausstellung nicht, etwa weil Port 80 gesperrt ist, gilt vorübergehend ein selbstsigniertes Zertifikat und der Browser warnt.
-- **Speicherplatz:** Der Import legt Hardlinks an, Dateien belegen also nur einmal Platz. Sind weniger als 2 GB frei, pausieren alle Downloads.
-- **Verteilen:** Fertige Torrents werden bis Ratio 1 weiter verteilt, höchstens aber 60 Minuten ohne Abnehmer.
-- **Archive:** RAR-Dateien werden nicht entpackt.
-- **Sicherheit:** Von außen erreichbar sind nur Caddy (80, 443) und der BitTorrent-Port (51413). Jellyfin, Transmission und das Webinterface lauschen nur lokal.
+## Legal
 
-## Deinstallation
+Jellydrop is a tool for content that you are allowed to download and share, such as public domain and Creative Commons works. You are responsible for how you use it.
 
-```bash
-sudo jellydrop uninstall          # nur Jellydrop, Jellyfin und Medien bleiben
-sudo jellydrop uninstall --purge  # alles, auch sämtliche Medien
-```
-
-## Aufbau
-
-`install.sh` richtet [Jellyfin](https://jellyfin.org), [Transmission](https://transmissionbt.com) und [Caddy](https://caddyserver.com) aus ihren Paketquellen ein. `app/` enthält den Dienst für Watch-Ordner, Webinterface und Import, geschrieben in Python ohne weitere Abhängigkeiten. `tests/e2e.py` prüft einen fertigen Server von der Torrent-Datei bis zum Eintrag in Jellyfin.
+Released under the [MIT License](LICENSE). Built on [Jellyfin](https://jellyfin.org), [Transmission](https://transmissionbt.com) and [Caddy](https://caddyserver.com), but not affiliated with these projects.
