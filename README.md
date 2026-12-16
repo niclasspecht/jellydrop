@@ -12,7 +12,7 @@ Richtet auf einem frischen Debian- oder Ubuntu-Server mit einem Befehl einen fer
 
 ## Installation
 
-Voraussetzungen: ein frischer Server mit Debian 11 bis 13 oder Ubuntu 22.04 bis 26.04 (oder einem Ableger davon), 64 Bit (amd64 oder arm64), root-Zugriff. Die Ports 80 und 443 müssen aus dem Internet erreichbar sein.
+Voraussetzungen: ein frischer Server mit Debian 12 oder 13 oder Ubuntu 22.04 bis 26.04 (oder einem Ableger davon), 64 Bit (amd64 oder arm64), root-Zugriff. Die Ports 80 und 443 müssen aus dem Internet erreichbar sein.
 
 ```bash
 git clone https://github.com/niclasspecht/jellydrop.git

@@ -17,12 +17,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: ["debian:11", "debian:12", "debian:13", "ubuntu:22.04", "ubuntu:24.04", "ubuntu:26.04"]
+        image: ["debian:12", "debian:13", "ubuntu:22.04", "ubuntu:24.04", "ubuntu:26.04"]
     steps:
       - uses: actions/checkout@v5
       - name: Start a container with systemd
         run: |
-          printf 'FROM %s\nRUN apt-get update && apt-get install -y systemd systemd-sysv dbus\nCMD ["/sbin/init"]\n' '${{ matrix.image }}' | docker build -t box -
+          printf 'FROM %s\nRUN apt-get -o Acquire::Retries=3 update && apt-get install -y systemd systemd-sysv dbus\nCMD ["/sbin/init"]\n' '${{ matrix.image }}' | docker build -t box -
           docker run -d --name box --privileged --cgroupns=host --tmpfs /run --tmpfs /run/lock -v /sys/fs/cgroup:/sys/fs/cgroup:rw -v "$PWD:/src" box
           sleep 5
       - name: Install

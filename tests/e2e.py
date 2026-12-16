@@ -7,6 +7,7 @@ import hashlib
 import http.cookiejar
 import json
 import os
+import socket
 import ssl
 import subprocess
 import sys
@@ -22,6 +23,10 @@ MEDIA = conf["MEDIA_DIR"]
 HOST = conf["DOMAIN"] or conf["IP"]
 USER, PASSWORD = open("/etc/jellydrop/credentials").read().split("\n")[:2]
 TAG = str(int(time.time()))
+
+# Many servers cannot reach their own public address, so connect locally.
+resolve = socket.getaddrinfo
+socket.getaddrinfo = lambda host, *args, **kw: resolve("127.0.0.1" if host == HOST else host, *args, **kw)
 
 # The certificate is checked separately by the installer; the CI uses a self-signed one.
 context = ssl.create_default_context()

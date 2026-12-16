@@ -102,7 +102,7 @@ check_system() {
   ARCH="$(dpkg --print-architecture)"
   [[ "$ARCH" == amd64 || "$ARCH" == arm64 ]] || die "Jellyfin has no packages for $ARCH"
   case "$RELEASE" in
-    bullseye|bookworm|trixie|focal|jammy|noble|resolute) ;;
+    bookworm|trixie|jammy|noble|resolute) ;;
     *) warn "release '$RELEASE' is untested, trying anyway" ;;
   esac
 
@@ -122,7 +122,7 @@ wait_for_apt() {
   die "another process keeps the package manager locked"
 }
 
-apt_install() { quiet apt-get install -y -o Dpkg::Options::=--force-confold "$@"; }
+apt_install() { quiet apt-get install -y -o Acquire::Retries=3 -o Dpkg::Options::=--force-confold "$@"; }
 
 check_ports() {
   local port owner
@@ -177,7 +177,7 @@ add_repositories() {
     >/etc/apt/sources.list.d/caddy-stable.list
   # ffmpeg and transmission dependencies live in universe on Ubuntu.
   if [[ "$OS" == ubuntu ]] && command -v add-apt-repository >/dev/null; then quiet add-apt-repository -y universe; fi
-  quiet apt-get update
+  quiet apt-get -o Acquire::Retries=3 update
 }
 
 prepare_jellyfin() {
@@ -405,7 +405,7 @@ main() {
   check_existing
   say "Installing basic tools"
   command -v fuser >/dev/null && wait_for_apt
-  quiet apt-get update
+  quiet apt-get -o Acquire::Retries=3 update
   apt_install ca-certificates curl gnupg iproute2 psmisc python3
   check_ports
   if dpkg -s caddy >/dev/null 2>&1; then check_caddyfile; fi
