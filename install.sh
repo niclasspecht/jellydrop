@@ -87,7 +87,7 @@ read_options() {
 }
 
 check_system() {
-  [[ -r /etc/os-release ]] && command -v apt-get >/dev/null || die "this needs a Debian-based system with apt"
+  if [[ ! -r /etc/os-release ]] || ! command -v apt-get >/dev/null; then die "this needs a Debian-based system with apt"; fi
   [[ -d /run/systemd/system ]] || die "this needs a system running systemd (plain containers do not work)"
 
   local value

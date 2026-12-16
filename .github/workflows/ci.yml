@@ -8,7 +8,7 @@ jobs:
   lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: shellcheck -e SC1091 install.sh uninstall.sh jellydrop
       - run: python3 tests/test_library.py
   install:
@@ -19,7 +19,7 @@ jobs:
       matrix:
         image: ["debian:11", "debian:12", "debian:13", "ubuntu:22.04", "ubuntu:24.04", "ubuntu:26.04"]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Start a container with systemd
         run: |
           printf 'FROM %s\nRUN apt-get update && apt-get install -y systemd systemd-sysv dbus\nCMD ["/sbin/init"]\n' '${{ matrix.image }}' | docker build -t box -

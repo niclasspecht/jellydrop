@@ -74,7 +74,7 @@ function describe(x) {
   if (x.import === "failed") return ["error", `${t.failed}: ${x.message}`];
   const complete = x.metadata && x.progress >= 1;
   if (complete) {
-    const seeding = x.status === 6 ? `, ${t.seeding} ${Math.max(0, x.ratio).toFixed(1)}` : "";
+    const seeding = x.status === 6 ? `, ${t.seeding} ${Math.max(0, x.ratio).toLocaleString(lang, { maximumFractionDigits: 1 })}` : "";
     if (x.import === "imported") return ["done", `${t.imported} (${t[x.found]}), ${bytes(x.size)}${seeding}`];
     if (x.import === "other") return ["done", `${t.otherDone}, ${bytes(x.size)}${seeding}`];
     return ["", t.importing];
