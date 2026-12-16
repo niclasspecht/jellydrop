@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Jellydrop</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<form id="login" hidden>
+  <img src="icon.svg" alt="" width="48" height="48">
+  <h1>Jellydrop</h1>
+  <p data-t="loginHint"></p>
+  <label><span data-t="user"></span><input name="username" autocomplete="username" required></label>
+  <label><span data-t="password"></span><input name="password" type="password" autocomplete="current-password"></label>
+  <button class="primary" data-t="login"></button>
+  <p class="error" id="login-error" role="alert"></p>
+</form>
+
+<div id="main" hidden>
+  <header>
+    <img src="icon.svg" alt="" width="28" height="28">
+    <h1>Jellydrop</h1>
+    <span id="disk"></span>
+    <a class="button" href="/web/" data-t="openJellyfin"></a>
+    <button id="logout" data-t="logout"></button>
+  </header>
+  <form id="add">
+    <label for="magnet" data-t="addLabel"></label>
+    <textarea id="magnet" rows="2" placeholder="magnet:?xt=urn:btih:…" spellcheck="false"></textarea>
+    <div class="row">
+      <select id="kind" data-label="kind"></select>
+      <label class="button file"><span data-t="chooseFile"></span><input id="file" type="file" accept=".torrent" multiple></label>
+      <button class="primary" data-t="add"></button>
+    </div>
+    <p id="message" role="status"></p>
+  </form>
+  <div id="notices"></div>
+  <ul id="list"></ul>
+  <p id="empty" hidden data-t="empty"></p>
+  <footer>
+    <p><span data-t="watchHint"></span> <code id="watch"></code></p>
+    <button id="protocol" data-t="protocol"></button>
+    <p data-t="legal"></p>
+  </footer>
+</div>
+<div id="drop" hidden data-t="dropHere"></div>
+<script src="app.js"></script>
+</body>
+</html>

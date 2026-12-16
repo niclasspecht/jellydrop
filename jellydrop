@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Small helper for the Jellydrop server.
+set -euo pipefail
+
+if ((EUID != 0)); then exec sudo "$0" "$@"; fi
+DOMAIN="" IP="" MEDIA_DIR=""
+. /etc/jellydrop/install.conf
+
+case "${1:-info}" in
+  info)
+    { read -r user; read -r password; } </etc/jellydrop/credentials
+    cat <<EOF
+
+  Jellyfin:      https://${DOMAIN:-$IP}/
+  Torrents:      https://${DOMAIN:-$IP}/torrents/
+  User:          $user
+  Password:      $password   (as created by the installer)
+  Drop folder:   $MEDIA_DIR/watch
+
+EOF
+    ;;
+  status) systemctl --no-pager --lines=0 status jellyfin transmission-daemon jellydrop caddy || true; df -h "$MEDIA_DIR" ;;
+  logs) journalctl -u jellydrop -u caddy -u transmission-daemon -n "${2:-50}" --no-pager ;;
+  add)
+    [[ -n "${2:-}" ]] || { echo "Usage: jellydrop add <magnet link or .torrent file>" >&2; exit 1; }
+    if [[ "$2" == magnet:* ]]; then
+      target="$(mktemp "$MEDIA_DIR/watch/.add-XXXXXXXX")"
+      printf '%s\n' "$2" >"$target"
+      chmod 644 "$target"
+      mv "$target" "$MEDIA_DIR/watch/$(basename "$target" | tr -d .).magnet"
+    else
+      install -m 644 "$2" "$MEDIA_DIR/watch/"
+    fi
+    echo "Added."
+    ;;
+  uninstall) shift; exec /opt/jellydrop/uninstall.sh "$@" ;;
+  *) echo "Usage: jellydrop [info|status|logs [lines]|add <magnet or file>|uninstall [--purge]]" >&2; exit 1 ;;
+esac
