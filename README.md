@@ -8,7 +8,7 @@
 One command turns a fresh Debian or Ubuntu server into a media server with HTTPS, even without a domain.
 
 [![CI](https://github.com/niclasspecht/jellydrop/actions/workflows/ci.yml/badge.svg)](https://github.com/niclasspecht/jellydrop/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/github/license/niclasspecht/jellydrop?color=5fd0c5)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/license-MIT-5fd0c5)](LICENSE)
 [![Last commit](https://img.shields.io/github/last-commit/niclasspecht/jellydrop?color=5fd0c5)](https://github.com/niclasspecht/jellydrop/commits/main)
 [![Stars](https://img.shields.io/github/stars/niclasspecht/jellydrop?style=flat&color=5fd0c5)](https://github.com/niclasspecht/jellydrop/stargazers)<br>
 ![Debian 12 | 13](https://img.shields.io/badge/Debian-12%20%7C%2013-A81D33?logo=debian&logoColor=white)
@@ -176,7 +176,7 @@ Found a security problem? Please [report it privately](https://github.com/niclas
 <details>
 <summary>The browser warns about the certificate</summary>
 
-Let's Encrypt could not verify the server, so a self-signed certificate is used for now. Usually port 80 is blocked by a firewall at your hosting provider. Open it and Caddy gets the certificate on its own. `journalctl -u caddy` shows the reason.
+Let's Encrypt could not verify the server, so a self-signed certificate is used for now. Usually port 80 is blocked by a firewall at your hosting provider. Open it and run the installer again to get a trusted certificate right away. Without that, Caddy tries again by itself after about eight hours. `journalctl -u caddy` shows the reason.
 
 </details>
 

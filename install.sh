@@ -374,6 +374,8 @@ $tls
 }
 EOF
   quiet caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+  # Caddy would keep using a stored self-signed certificate for hours before it asks Let's Encrypt again.
+  if [[ "$TLS" == auto ]]; then rm -rf "/var/lib/caddy/.local/share/caddy/certificates/local/${HOST,,}"; fi
   quiet systemctl enable caddy
   quiet systemctl restart caddy
 }
@@ -456,7 +458,7 @@ main() {
   case "$CERT" in
     trusted) ;;
     self-signed)
-      [[ "$TLS" == internal ]] || warn "no public certificate yet (is port 80 reachable from the internet?). A self-signed one is used, so browsers show a warning. Caddy keeps trying; see: journalctl -u caddy"
+      [[ "$TLS" == internal ]] || warn "no public certificate yet (is port 80 reachable from the internet?). A self-signed one is used, so browsers show a warning. After fixing the cause, run the installer again. Details: journalctl -u caddy"
       ;;
     none) warn "HTTPS is not answering yet, see: journalctl -u caddy" ;;
   esac

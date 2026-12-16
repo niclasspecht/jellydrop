@@ -20,19 +20,24 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
-      # The same way as in the README: piped from GitHub, without a local copy.
+      # Exactly like in the README: piped from GitHub, without options or a local copy.
+      # Let's Encrypt cannot reach this machine, so this also covers the fallback to a self-signed certificate.
       - working-directory: /tmp
         env:
           REPO: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
           SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           curl -fsSL "https://raw.githubusercontent.com/$REPO/$SHA/install.sh" |
-            sudo JELLYDROP_REPO="$REPO" JELLYDROP_REF="$SHA" bash -s -- --tls internal
+            sudo JELLYDROP_REPO="$REPO" JELLYDROP_REF="$SHA" bash 2>&1 | tee install.txt
+          grep -q 'no public certificate yet' install.txt
+      - name: Let's Encrypt was asked and only failed to connect
+        run: |
+          sudo journalctl -u caddy --no-pager -o cat | grep -E 'acme|obtain' | cut -c1-700 | tee acme.txt
+          grep -q 'challenge failed' acme.txt
+          grep -q 'urn:ietf:params:acme:error:connection' acme.txt
       - run: sudo python3 tests/e2e.py
-      # Let's Encrypt cannot reach this machine, so this covers the fallback to a self-signed certificate.
-      - run: sudo ./install.sh --tls auto 2>&1 | tee /tmp/fallback.txt; grep -q 'no public certificate yet' /tmp/fallback.txt
-      - run: sudo journalctl -u caddy --no-pager | grep -iE 'acme|obtain' | tail -n 25
-      - run: sudo python3 tests/e2e.py
+      - name: Switch to a self-signed certificate
+        run: sudo ./install.sh --tls internal && sudo python3 tests/e2e.py
       - if: failure()
         run: sudo tail -n 60 /var/log/jellydrop-install.log; cat /etc/apparmor.d/transmission; sudo journalctl --no-pager -n 200
 
