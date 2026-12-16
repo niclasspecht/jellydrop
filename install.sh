@@ -212,6 +212,11 @@ create_folders() {
   # The set-group-id bit keeps everything in these folders in the media group.
   install -d -o jellydrop -g media -m 2775 "$MEDIA_DIR"/{watch,watch/failed,movies,shows}
   install -d -o debian-transmission -g media -m 2775 "$MEDIA_DIR"/{downloads,incomplete}
+  # Jellyfin skips empty library folders, so the last deleted movie would stay listed forever.
+  local folder
+  for folder in movies shows; do
+    echo "Keep this file: Jellyfin does not notice deleted media in an empty folder." >"$MEDIA_DIR/$folder/README.txt"
+  done
 }
 
 configure_transmission() {
