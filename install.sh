@@ -269,6 +269,12 @@ EOF
 configure_jellyfin() {
   quiet systemctl enable jellyfin
   quiet systemctl restart jellyfin
+  local i
+  for ((i = 0; i < 120; i++)); do
+    if [[ "$(curl -s --max-time 5 http://127.0.0.1:8096/health || true)" == Healthy ]]; then break; fi
+    sleep 2
+  done
+  ((i < 120)) || die "Jellyfin did not start in time, see: journalctl -u jellyfin"
   if [[ -f "$CONF_DIR/jellydrop.env" ]]; then return; fi
 
   if [[ ! -f "$CREDENTIALS" ]]; then
