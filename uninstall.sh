@@ -29,8 +29,8 @@ rm -rf /opt/jellydrop /var/lib/jellydrop
 if ((purge)); then
   export DEBIAN_FRONTEND=noninteractive
   systemctl stop jellyfin transmission-daemon caddy 2>/dev/null || true
-  apt-get purge -y 'jellyfin*' transmission-daemon caddy
-  apt-get autoremove -y
+  # No autoremove here: it could also take unrelated packages, even sudo.
+  apt-get purge -y 'jellyfin*' transmission-daemon transmission-common caddy
   rm -rf /etc/systemd/system/transmission-daemon.service.d/jellydrop.conf
   rm -rf /etc/jellyfin /var/lib/jellyfin /var/cache/jellyfin /var/log/jellyfin
   rm -rf /etc/transmission-daemon /var/lib/transmission-daemon /etc/caddy /var/lib/caddy
@@ -39,7 +39,7 @@ if ((purge)); then
     rm -rf "${MEDIA_DIR:?}"/{watch,movies,shows,downloads,incomplete}
     rmdir "$MEDIA_DIR" 2>/dev/null || true
   fi
-  echo "Everything was removed."
+  echo "Everything was removed. Unused libraries can be cleaned up with: apt autoremove (check its list first)."
 else
   echo "Jellydrop was removed. Jellyfin, Transmission, Caddy and $MEDIA_DIR are still there (use --purge to remove them too)."
 fi
